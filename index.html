@@ -10,6 +10,7 @@
 <meta property="og:description" content="움직이는 층을 탭해서 쌓고, 마지막엔 시원하게 부숴보세요!">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111216'/%3E%3Crect x='20' y='12' width='24' height='40' fill='%23AA8B56'/%3E%3Crect x='25' y='18' width='6' height='5' fill='%23111216'/%3E%3Crect x='33' y='18' width='6' height='5' fill='%23111216'/%3E%3Crect x='25' y='28' width='6' height='5' fill='%23111216'/%3E%3Crect x='33' y='28' width='6' height='5' fill='%23111216'/%3E%3C/svg%3E">
 
+
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
   :root{--gold:#AA8B56;--gold-l:#E3C07A;--ink:#111216;}
@@ -203,6 +204,23 @@ function spawn(){
   var w=top.w;
   cur={x:dir>0?-w*0.6:LW-w*0.4,w:w,i:blocks.length,dir:dir,s:Math.random()*100,flash:0};
 }
+function chime(f,t0,dur,vol){
+  if(muted)return;
+  try{
+    var a=actx(),T=a.currentTime+t0;
+    [[f,'triangle',vol],[f*2,'sine',vol*0.35]].forEach(function(n){
+      var o=a.createOscillator(),g=a.createGain();o.type=n[1];o.frequency.setValueAtTime(n[0],T);
+      g.gain.setValueAtTime(0.0001,T);g.gain.exponentialRampToValueAtTime(n[2],T+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,T+dur);
+      o.connect(g);g.connect(a.destination);o.start(T);o.stop(T+dur+0.02);
+    });
+  }catch(e){}
+}
+function sPerfect(n){
+  var m=Math.pow(2,Math.min(n-1,6)/12),N=[1046.5,1318.5,1568,2093,2637];
+  for(var i=0;i<N.length;i++)chime(N[i]*m,i*0.055,i===N.length-1?0.55:0.16,0.085);
+  chime(3136*m,0.30,0.5,0.04);
+}
 function speed(){return Math.min(640,150+floors*10);}
 var JUDGE={
   perfect:{t:'PERFECT!',c:'#FFD84A',j:1},
@@ -240,7 +258,7 @@ function drop(){
     fx.push({text:streak>=3?'PERFECT x'+streak:J.t,x:LW/2,y:sy-6,life:1,c:J.c,pop:true});
     fx.push({ring:true,x:nx+nw/2,y:sy+BH/2,w:nw,life:0.5,c:'#FFE08A'});
     for(var sp=0;sp<10;sp++){sparks.push({x:nx+Math.random()*nw,y:sy+Math.random()*BH,vx:(Math.random()-0.5)*150,vy:-40-Math.random()*110,life:0.7+Math.random()*0.4,r:2+Math.random()*2.6,c:Math.random()<0.7?'#FFE08A':'#FFFFFF'});}
-    beep(520+Math.min(streak,8)*60,0.12,'square',0.05);
+    sPerfect(streak);
   }else{
     streak=0;
     fx.push({text:J.t,x:LW/2,y:sy-6,life:0.9,c:J.c});
@@ -588,7 +606,7 @@ function draw(){
 }
 
 /* ---------- smash mode ---------- */
-var ppl=[],snapshot=null,parts=[],chunks=[],dusts=[],fires=[],rings=[],props=[],events=[];
+var smashK=1,ppl=[],snapshot=null,parts=[],chunks=[],dusts=[],fires=[],rings=[],props=[],events=[];
 var tool='ball',shake=0,flashA=0,quakeT=0,quakeTick=0,destroyedCount=0,totalBlocks=1,lastCrash=0,lastPct=-1,hintTimer=null,doneShown=false;
 function sz(v){return v/z;}
 function g0w(){return gy()+camY;}
@@ -1077,7 +1095,7 @@ function drawSmash(){
   }
 }
 function restoreFromSnapshot(){
-  blocks=snapshot.map(function(b){return {x:b.x,w:b.w,i:b.i,s:b.s,flash:0,shine:0,out:false};});
+  blocks=snapshot.map(function(b){var cx=LW/2+(b.x+b.w/2-LW/2)*smashK,w=b.w*smashK;return {x:cx-w/2,w:w,i:b.i,s:b.s,flash:0,shine:0,out:false};});
   parts=[];chunks=[];dusts=[];fires=[];rings=[];props=[];events=[];ppl=[];
   destroyedCount=0;totalBlocks=blocks.length;lastPct=-1;doneShown=false;quakeT=0;shake=0;flashA=0;
   $('pct').textContent='파괴 0%';
@@ -1089,8 +1107,10 @@ function clearSmash(){
 function startSmash(){
   state='smash';
   snapshot=blocks.map(function(b){return {x:b.x,w:b.w,i:b.i,s:b.s};});
+  var Ht=snapshot.length*BH+70;zT=Math.max(0.1,Math.min(1.5,(VH-215-50)/Ht));z=zT;camY=0;camT=0;
+  var mw=0;snapshot.forEach(function(b){if(b.w>mw)mw=b.w;});
+  smashK=Math.max(1,Math.min(3.2,(LW*0.82/z)/mw));
   restoreFromSnapshot();
-  var Ht=blocks.length*BH+70;zT=Math.max(0.1,Math.min(1,(VH-215-50)/Ht));z=zT;camY=0;camT=0;
   show($('over'),false);$('tools').style.display='flex';$('smashTop').style.display='flex';
   setHint('도구를 고르고 건물을 탭하세요',true,4500);
   buildTools();
