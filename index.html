@@ -853,15 +853,20 @@ function spawnPeople(x,y,w,pc){
   }
 }
 var lastPop=0;
-function popPerson(q,small){
+function popPerson(q,small,flat){
   var cs=['#b3121a','#d8232d','#8f0e15','#ff4a4a'],n=small?5:11,k,a,sp;
   if(chunks.length>1400)chunks.splice(0,60);
   for(k=0;k<n;k++){a=Math.random()*6.283;sp=(60+Math.random()*150)/z;
-    chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-(90/z),rot:0,vr:0,s:sz(2+Math.random()*2.4),c:cs[k%4],k:'blood',life:0,max:1.8+Math.random()*1.4});}
+    chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:flat?-(15+Math.random()*50)/z:Math.sin(a)*sp-(90/z),rot:0,vr:0,s:sz(2+Math.random()*2.4),c:cs[k%4],k:'blood',life:0,max:1.8+Math.random()*1.4});}
   if(!small){var body=[q.ty?'#f3f3f7':'#454a5c','#f4d3ac',q.hair];
-    for(k=0;k<3;k++){a=Math.random()*6.283;sp=(70+Math.random()*120)/z;chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-(120/z),rot:Math.random()*6,vr:(Math.random()-0.5)*14,s:sz(3),c:body[k],k:'x',life:0,max:2});}}
+    for(k=0;k<3;k++){a=Math.random()*6.283;sp=(70+Math.random()*120)/z;chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:flat?-(30+Math.random()*50)/z:Math.sin(a)*sp-(120/z),rot:Math.random()*6,vr:(Math.random()-0.5)*14,s:sz(3),c:body[k],k:'x',life:0,max:2});}}
   dusts.push({x:q.x,y:q.y-sz(6),vx:0,vy:-10,r:sz(3),gr:sz(14),life:0,max:0.35,c:'200,20,30',a:0.6});
   var nw=performance.now();if(nw-lastPop>60){lastPop=nw;tone(170,50,0.1,'sine',0.1);noise(0.12,1000,0.12);}
+}
+function crushPeople(x1,x2,ytop){
+  for(var i=ppl.length-1;i>=0;i--){var q=ppl[i];
+    if(q.x>=x1&&q.x<=x2&&q.y>ytop){popPerson(q,false,true);ppl.splice(i,1);
+      var nw=performance.now();if(nw-lastPop>-1){tone(110,35,0.14,'sine',0.14);}}}
 }
 function hitPeople(x,y,R,pw){
   for(var i=ppl.length-1;i>=0;i--){var q=ppl[i];
@@ -1088,6 +1093,7 @@ function updateProps(dt){
     }else if(p.type==='tank'){
       var tu=sz(1),TL=70*tu,tg=g0w(),tHalf=(W/S/2+70)/z,front;
       p.ph+=dt*(p.phase==='back'?-1:1)*9;
+      crushPeople(p.x-TL/2-sz(2),p.x+TL/2+sz(2),tg-34*tu);
       p.et-=dt;if(p.et<=0){p.et=0.22;noise(0.22,170,0.07);shake=Math.max(shake,1.4);}
       p.en-=dt;if(p.en<=0){p.en=0.085;tone(46+p.v*0.12,40+p.v*0.1,0.11,'sawtooth',0.07);}
       p.ck-=dt;if(p.ck<=0){p.ck=0.11;noise(0.05,3200,0.05,true);tone(850+Math.random()*200,600,0.04,'square',0.025);}
@@ -1114,6 +1120,7 @@ function updateProps(dt){
     }else if(p.type==='dino'){
       var DU=p.Hd/100,dg=g0w(),dhy=dg-82*DU,dv=Math.max(sz(240),p.Hd*2.4),dHalf=(W/S/2+70)/z;
       if(p.roar>0)p.roar-=dt;
+      crushPeople(p.x-30*DU,p.x+34*DU,dg-70*DU);
       var moving=(p.phase==='in'||p.phase==='out');
       if(moving){
         p.ph+=dt*dv/(p.Hd*0.34);
@@ -1424,6 +1431,6 @@ onResize();initClouds();toTitle();
 requestAnimationFrame(frame);
 })();
 </script>
-<div style="position:fixed;left:6px;bottom:4px;z-index:99;font:10px monospace;color:#c8aa6e;opacity:.7;pointer-events:none">v6 · 사람 피격</div>
+<div style="position:fixed;left:6px;bottom:4px;z-index:99;font:10px monospace;color:#c8aa6e;opacity:.7;pointer-events:none">v7 · 깔려죽음</div>
 </body>
 </html>
