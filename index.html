@@ -852,11 +852,35 @@ function spawnPeople(x,y,w,pc){
     ppl.push({x:sx+edge*sz(3),y:y+BH-sz(2),vx:edge*(55+Math.random()*60)/z,vy:-(110+Math.random()*130)/z,st:'fall',ty:Math.random()<0.5?0:1,hair:HAIR[Math.floor(Math.random()*HAIR.length)],t:0,land:0,bub:Math.random()<0.5?BUB[Math.floor(Math.random()*BUB.length)]:null});
   }
 }
+var lastPop=0;
+function popPerson(q,small){
+  var cs=['#b3121a','#d8232d','#8f0e15','#ff4a4a'],n=small?5:11,k,a,sp;
+  if(chunks.length>1400)chunks.splice(0,60);
+  for(k=0;k<n;k++){a=Math.random()*6.283;sp=(60+Math.random()*150)/z;
+    chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-(90/z),rot:0,vr:0,s:sz(2+Math.random()*2.4),c:cs[k%4],k:'blood',life:0,max:1.8+Math.random()*1.4});}
+  if(!small){var body=[q.ty?'#f3f3f7':'#454a5c','#f4d3ac',q.hair];
+    for(k=0;k<3;k++){a=Math.random()*6.283;sp=(70+Math.random()*120)/z;chunks.push({x:q.x,y:q.y-sz(6),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-(120/z),rot:Math.random()*6,vr:(Math.random()-0.5)*14,s:sz(3),c:body[k],k:'x',life:0,max:2});}}
+  dusts.push({x:q.x,y:q.y-sz(6),vx:0,vy:-10,r:sz(3),gr:sz(14),life:0,max:0.35,c:'200,20,30',a:0.6});
+  var nw=performance.now();if(nw-lastPop>60){lastPop=nw;tone(170,50,0.1,'sine',0.1);noise(0.12,1000,0.12);}
+}
+function hitPeople(x,y,R,pw){
+  for(var i=ppl.length-1;i>=0;i--){var q=ppl[i];
+    var dx=q.x-x,dy=q.y-sz(6)-y,d=Math.hypot(dx,dy);
+    if(d>R*1.6)continue;
+    if(d<R*0.85){popPerson(q,false);ppl.splice(i,1);continue;}
+    var sg=dx>=0?1:-1,f=1-(d/(R*1.6))*0.4;
+    q.st='fly';q.vx=sg*(170+pw*170)*f/z;q.vy=-(250+pw*130)*f/z;q.rot=0;q.vr=sg*(8+Math.random()*8);q.t=0;q.bub='으아아악!';q.land=0;
+  }
+}
 function updatePeople(dt){
   var half=(W/S/2+30)/z;
   for(var i=ppl.length-1;i>=0;i--){
     var q=ppl[i];q.t+=dt;if(q.land>0)q.land=Math.max(0,q.land-dt);
-    if(q.st==='fall'){
+    if(q.st==='fly'){
+      q.vy+=1300/z*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.rot+=q.vr*dt;
+      var sf=supportY(q.x-0.5,q.x+0.5);
+      if(q.y>=sf&&q.vy>0){popPerson(q,true);ppl.splice(i,1);continue;}
+    }else if(q.st==='fall'){
       q.vy+=1300/z*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
       var sp=supportY(q.x-0.5,q.x+0.5);
       if(q.y>=sp&&q.vy>0){q.y=sp;q.st='run';q.vy=0;q.land=0.2;q.vx=(q.vx<0?-1:1)*(55+Math.random()*35)/z;}
@@ -873,6 +897,7 @@ function updatePeople(dt){
 function drawPerson(q){
   var u=sz(1),run=q.st==='run',ph=Math.sin(q.t*18);
   ctx.save();ctx.translate(q.x,q.y);ctx.scale(u,u);
+  if(q.st==='fly'){ctx.translate(0,-6);ctx.rotate(q.rot);ctx.translate(0,6);}
   if(q.land>0)ctx.scale(1+0.25*q.land/0.2,1-0.3*q.land/0.2);
   ctx.fillStyle=q.ty?'#233a73':'#2a2b33';
   if(run){ctx.fillRect(-2+ph*0.8,-4,1.6,4);ctx.fillRect(0.6-ph*0.8,-4,1.6,4);}else{ctx.fillRect(-2.8,-4,1.6,4);ctx.fillRect(1.2,-4,1.6,4);}
@@ -929,6 +954,7 @@ function destroyAt(cx,cy,R,pw,dirx){
   if(minI<1e9)releaseAbove(minI,dirx);
 }
 function blast(x,y,R,pw,dirx,quiet){
+  hitPeople(x,y,R,pw);
   destroyAt(x,y,R,pw,dirx);
   addFire(x,y,R,Math.round(12+pw*8));
   addSmoke(x,y,R,Math.round(7+pw*4));
@@ -1042,6 +1068,8 @@ function updateProps(dt){
             addFire(b.x+b.w/2,p.y,sz(18),4);sCrash();
           }}
         if(minI<1e9)releaseAbove(minI,0);
+        for(j=ppl.length-1;j>=0;j--){var lq=ppl[j],rq=p.dir>0?(lq.x<=hx):(lq.x>=hx);
+          if(rq&&Math.abs(lq.y-sz(6)-p.y)<p.thick+sz(8)){popPerson(lq,false);addFire(lq.x,p.y,sz(10),3);ppl.splice(j,1);}}
         for(j=parts.length-1;j>=0;j--){var pt=parts[j];
           var r2=p.dir>0?(pt.x<=hx):(pt.x+pt.w>=hx);
           if(r2&&Math.abs(pt.y+BH/2-p.y)<BH/2+p.thick){shatterRect(pt.x,pt.y,pt.w,pt.i,pt.s,pt.x+pt.w/2,p.y,0.7);addFire(pt.x+pt.w/2,p.y,sz(18),3);parts.splice(j,1);}}
@@ -1162,7 +1190,7 @@ function updateSmash(dt){
     var c=chunks[i];c.life+=dt;c.vy+=(c.k==='ghost'?-170:1200)*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.rot+=c.vr*dt;
     if(c.k==='ghost')c.vx*=0.985;
     if(c.k!=='ghost'&&c.y+c.s*0.4>=G){c.y=G-c.s*0.4;
-      if(c.k==='slime'){c.vy*=-0.12;c.vx*=0.15;c.vr=0;}
+      if(c.k==='slime'||c.k==='blood'){c.vy*=-0.12;c.vx*=0.15;c.vr=0;}
       else if(c.k==='water'){c.vy*=-0.1;c.vx*=0.5;if(!c.sp){c.sp=1;if(Math.random()<0.3)dusts.push({x:c.x,y:G,vx:(Math.random()-0.5)*40,vy:-20,r:sz(3),gr:sz(10),life:0,max:0.4,c:'150,210,255',a:0.6});}}
       else{c.vy*=-0.36;c.vx*=0.68;c.vr*=0.6;}
       if(Math.abs(c.vy)<45)c.vy=0;}
@@ -1287,7 +1315,7 @@ function drawSmash(){
   for(i=0;i<chunks.length;i++){
     var c=chunks[i],left=c.max-c.life;ctx.save();ctx.globalAlpha=Math.min(1,left*1.2);
     ctx.translate(c.x,c.y);ctx.fillStyle=c.c;
-    if(c.k==='water'||c.k==='slime'){ctx.beginPath();ctx.ellipse(0,0,c.s*0.5,c.s*(c.vy===0?0.22:(c.k==='water'?0.62:0.5)),0,0,7);ctx.fill();}
+    if(c.k==='water'||c.k==='slime'||c.k==='blood'){ctx.beginPath();ctx.ellipse(0,0,c.s*0.5,c.s*(c.vy===0?0.22:(c.k==='water'?0.62:0.5)),0,0,7);ctx.fill();}
     else if(c.k==='ice'){ctx.rotate(c.rot);ctx.beginPath();ctx.moveTo(0,-c.s*0.6);ctx.lineTo(c.s*0.5,c.s*0.4);ctx.lineTo(-c.s*0.5,c.s*0.3);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=0.8;ctx.stroke();}
     else if(c.k==='ghost'){ctx.globalAlpha*=0.7;ctx.beginPath();ctx.arc(0,0,c.s*0.5,0,7);ctx.fill();}
     else if(c.k==='fire'){ctx.globalCompositeOperation='lighter';ctx.beginPath();ctx.arc(0,0,c.s*0.45,0,7);ctx.fill();}
@@ -1396,6 +1424,6 @@ onResize();initClouds();toTitle();
 requestAnimationFrame(frame);
 })();
 </script>
-<div style="position:fixed;left:6px;bottom:4px;z-index:99;font:10px monospace;color:#c8aa6e;opacity:.7;pointer-events:none">v5 · 로고+아이콘</div>
+<div style="position:fixed;left:6px;bottom:4px;z-index:99;font:10px monospace;color:#c8aa6e;opacity:.7;pointer-events:none">v6 · 사람 피격</div>
 </body>
 </html>
